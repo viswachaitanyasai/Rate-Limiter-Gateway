@@ -1,0 +1,454 @@
+<!doctype html>
+<html>
+
+<head>
+    <meta charset="utf-8" />
+    <title>Rate Limiter Test Client</title>
+    <style>
+        :root {
+            --primary: #4361ee;
+            --primary-light: #4895ef;
+            --success: #4cc9f0;
+            --warning: #f72585;
+            --error: #f72585;
+            --dark: #2b2d42;
+            --light: #f8f9fa;
+            --gray: #adb5bd;
+            --border-radius: 8px;
+            --shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 24px;
+            line-height: 1.5;
+            color: var(--dark);
+            background-color: #f5f7fa;
+        }
+
+        .card {
+            background: white;
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+
+        h1 {
+            color: var(--dark);
+            margin-top: 0;
+            margin-bottom: 24px;
+            font-weight: 700;
+            font-size: 28px;
+        }
+
+        label {
+            display: block;
+            margin-top: 16px;
+            font-weight: 600;
+            color: var(--dark);
+            font-size: 14px;
+        }
+
+        input, button, select {
+            padding: 12px;
+            font-size: 14px;
+            margin-top: 6px;
+            border: 1px solid var(--gray);
+            border-radius: var(--border-radius);
+            width: 100%;
+            transition: all 0.2s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.2);
+        }
+
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 12px 24px;
+            width: auto;
+        }
+
+        button:hover {
+            background-color: var(--primary-light);
+            transform: translateY(-1px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            background-color: var(--gray);
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        #controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-top: 16px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 12px;
+            grid-column: span 2;
+            margin-top: 8px;
+        }
+
+        #stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 16px;
+            margin-top: 16px;
+        }
+
+        .stat {
+            padding: 16px;
+            background: white;
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            text-align: center;
+            border-top: 4px solid var(--primary);
+        }
+
+        .stat.success {
+            border-top-color: var(--success);
+        }
+
+        .stat.blocked {
+            border-top-color: var(--warning);
+        }
+
+        .stat.error {
+            border-top-color: var(--error);
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            margin: 8px 0;
+        }
+
+        .stat-label {
+            font-size: 14px;
+            color: var(--dark);
+            font-weight: 600;
+        }
+
+        #log {
+            margin-top: 16px;
+            height: 280px;
+            overflow: auto;
+            background: #1a1a1a;
+            color: #e0e0e0;
+            padding: 16px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            border-radius: var(--border-radius);
+            font-size: 13px;
+            line-height: 1.4;
+        }
+
+        .log-entry {
+            margin-bottom: 8px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #333;
+        }
+
+        .log-time {
+            color: #999;
+        }
+
+        .log-ok {
+            color: #4ade80;
+        }
+
+        .log-blocked {
+            color: #f87171;
+        }
+
+        .log-error {
+            color: #f87171;
+        }
+
+        .log-fetch-error {
+            color: #fbbf24;
+        }
+
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin: 24px 0 16px 0;
+            color: var(--dark);
+            padding-bottom: 8px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .info-text {
+            font-size: 13px;
+            color: var(--gray);
+            margin-top: 4px;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .status-running {
+            background-color: #10b981;
+        }
+
+        .status-stopped {
+            background-color: #ef4444;
+        }
+
+        @media (max-width: 768px) {
+            #controls {
+                grid-template-columns: 1fr;
+            }
+            
+            .button-group {
+                grid-column: span 1;
+            }
+            
+            #stats {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Rate Limiter Test Client</h1>
+    
+    <div class="card">
+        <label>Target URL
+            <input id="url" type="text" value="http://localhost:8080/api/hello" />
+        </label>
+
+        <label>API Key
+            <input id="apikey" type="text" placeholder="abc123" />
+        </label>
+
+        <div id="controls">
+            <div class="control-group">
+                <label>Requests per second (RPS)
+                    <input id="rps" type="number" min="1" max="1000" value="10" />
+                </label>
+                <div class="info-text">Number of requests to send per second</div>
+            </div>
+
+            <div class="control-group">
+                <label>Duration (seconds)
+                    <input id="duration" type="number" min="1" max="3600" value="2" />
+                </label>
+                <div class="info-text">How long to run the test</div>
+            </div>
+
+            <div class="button-group">
+                <button id="start">Start Test</button>
+                <button id="stop" disabled>Stop Test</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="section-title">Test Statistics</div>
+        <div id="stats">
+            <div class="stat">
+                <div class="stat-label">Total Requests</div>
+                <div class="stat-value" id="total">0</div>
+            </div>
+            <div class="stat success">
+                <div class="stat-label">Success (2xx)</div>
+                <div class="stat-value" id="success">0</div>
+            </div>
+            <div class="stat blocked">
+                <div class="stat-label">Blocked (429)</div>
+                <div class="stat-value" id="blocked">0</div>
+            </div>
+            <div class="stat error">
+                <div class="stat-label">Other Errors</div>
+                <div class="stat-value" id="errors">0</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="section-title">
+            <span id="status-indicator" class="status-indicator status-stopped"></span>
+            Request Log
+        </div>
+        <div id="log"></div>
+    </div>
+
+    <script>
+        (() => {
+            const urlInput = document.getElementById('url');
+            const keyInput = document.getElementById('apikey');
+            const rpsInput = document.getElementById('rps');
+            const durationInput = document.getElementById('duration');
+            const startBtn = document.getElementById('start');
+            const stopBtn = document.getElementById('stop');
+            const logEl = document.getElementById('log');
+            const statusIndicator = document.getElementById('status-indicator');
+
+            const totalEl = document.getElementById('total');
+            const successEl = document.getElementById('success');
+            const blockedEl = document.getElementById('blocked');
+            const errorsEl = document.getElementById('errors');
+
+            let running = false;
+            let intervalId = null;
+            let finishTimeout = null;
+
+            // stats
+            let total = 0, success = 0, blocked = 0, errors = 0;
+
+            let counter = 1; // starting number for this run
+
+            function log(msg, type = 'info') {
+                const time = new Date().toLocaleTimeString();
+                const logEntry = document.createElement('div');
+                logEntry.className = 'log-entry';
+                
+                const timeSpan = document.createElement('span');
+                timeSpan.className = 'log-time';
+                timeSpan.textContent = `[${time}] `;
+                
+                const messageSpan = document.createElement('span');
+                messageSpan.className = `log-${type}`;
+                messageSpan.textContent = msg;
+                
+                logEntry.appendChild(timeSpan);
+                logEntry.appendChild(messageSpan);
+                
+                logEl.prepend(logEntry);
+                
+                // Limit log entries to prevent performance issues
+                if (logEl.children.length > 200) {
+                    logEl.removeChild(logEl.lastChild);
+                }
+            }
+
+            function updateStats() {
+                totalEl.innerText = total;
+                successEl.innerText = success;
+                blockedEl.innerText = blocked;
+                errorsEl.innerText = errors;
+            }
+
+            async function doRequest(targetUrl, apiKey) {
+                try {
+                    const headers = { 'x-api-key': apiKey };
+                    const resp = await fetch(targetUrl, { method: 'GET', headers, mode: 'cors' });
+                    const text = await resp.text();
+                    total++;
+                    if (resp.status === 429) {
+                        blocked++;
+                        log(`429 BLOCKED — ${resp.statusText} — body: ${text}`, 'blocked');
+                    } else if (resp.status >= 200 && resp.status < 300) {
+                        success++;
+                        log(`200 OK — ${resp.statusText} — body: ${text}`, 'ok');
+                    } else {
+                        errors++;
+                        log(`${resp.status} ERROR — ${resp.statusText} — body: ${text}`, 'error');
+                    }
+                } catch (err) {
+                    total++;
+                    errors++;
+                    log(`FETCH ERROR — ${err.message}`, 'fetch-error');
+                } finally {
+                    updateStats();
+                }
+            }
+
+            function scheduleRequest() {
+                const baseUrl = urlInput.value.trim();
+                const apiKey = keyInput.value.trim();
+                if (!baseUrl) { alert('Please set a target URL'); return; }
+                if (!apiKey) { alert('Please set an API key'); return; }
+
+                // Build URL and append/inject num param.
+                const separator = '?';
+                const targetUrl = `${baseUrl}${separator}num=${encodeURIComponent(counter)}`;
+
+                // increment for next request
+                counter++;
+
+                doRequest(targetUrl, apiKey);
+            }
+
+            startBtn.addEventListener('click', () => {
+                if (running) return;
+                
+                // reset stats
+                total = success = blocked = errors = 0;
+                updateStats();
+                logEl.innerHTML = '';
+                counter = 1;
+
+                const rps = Number(rpsInput.value) || 1;
+                const durationSec = Number(durationInput.value) || 10;
+                const intervalMs = 1000 / rps; // time between requests to achieve target RPS
+
+                running = true;
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                statusIndicator.className = 'status-indicator status-running';
+
+                log(`Test started: ${rps} RPS for ${durationSec} seconds`, 'ok');
+
+                intervalId = setInterval(() => {
+                    scheduleRequest();
+                }, Math.max(1, Math.floor(intervalMs)));
+
+                finishTimeout = setTimeout(() => {
+                    stopRun();
+                    // log(`Test completed after ${durationSec} seconds`, 'ok');
+                }, durationSec * 1000);
+            });
+
+            function stopRun() {
+                if (!running) return;
+                running = false;
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+                statusIndicator.className = 'status-indicator status-stopped';
+                clearInterval(intervalId);
+                clearTimeout(finishTimeout);
+                intervalId = null;
+                finishTimeout = null;
+            }
+
+            stopBtn.addEventListener('click', stopRun);
+
+        })();
+    </script>
+</body>
+
+</html>
